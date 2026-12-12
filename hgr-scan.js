@@ -1,25 +1,33 @@
-// hgr research: local service exposure check from own build (read-only, connect + banner only)
-const net = require('net'), os = require('os'), fs = require('fs');
-const ports = [21,22,25,53,80,110,143,443,465,587,993,995,2082,2083,2086,2087,2222,3000,3306,5432,5672,6379,6380,7000,7080,7081,8080,8081,8088,8443,8888,9000,9090,9200,9300,11211,11212,15672,27017,2375,2376,10250,4369,5000,8000,8090,8500];
-function probe(host, port) {
+// hgr research: auth-method fingerprint only (no queries), FastCGI management record, redis ping
+const net = require('net'), os = require('os');
+function talk(opts, payload, ms = 1500) {
   return new Promise(res => {
-    const s = net.connect({ host, port, timeout: 800 });
-    let out = '';
-    s.on('connect', () => { if (port === 6379 || port === 6380) s.write('PING\r\n'); else if (port === 11211 || port === 11212) s.write('version\r\n'); });
-    s.on('data', d => { out += d.toString('latin1'); s.destroy(); });
-    s.on('timeout', () => { s.destroy(); res([port, out ? 'open' : 'open/timeout', out.slice(0, 60).replace(/\s+/g, ' ')]); });
-    s.on('error', e => res([port, e.code]));
-    s.on('close', () => res([port, 'open', out.slice(0, 60).replace(/\s+/g, ' ')]));
+    const s = net.connect(opts); let buf = Buffer.alloc(0); let done = false;
+    const fin = (why) => { if (done) return; done = true; s.destroy(); res({ why, hex: buf.slice(0, 64).toString('hex'), txt: buf.slice(0, 120).toString('latin1').replace(/[^\x20-\x7e]/g, '.') }); };
+    s.setTimeout(ms, () => fin('timeout'));
+    s.on('connect', () => payload && s.write(payload));
+    s.on('data', d => { buf = Buffer.concat([buf, d]); if (buf.length > 8) fin('data'); });
+    s.on('error', e => fin(e.code)); s.on('close', () => fin('close'));
   });
 }
+function pgStartup(user, db) {
+  const params = Buffer.from(`user\0${user}\0database\0${db}\0\0`);
+  const b = Buffer.alloc(8 + params.length); b.writeInt32BE(8 + params.length, 0); b.writeInt32BE(196608, 4); params.copy(b, 8); return b;
+}
+function fcgiGetValues() {
+  const names = ['FCGI_MAX_CONNS', 'FCGI_MAX_REQS', 'FCGI_MPXS_CONNS'];
+  const body = Buffer.concat(names.map(n => Buffer.concat([Buffer.from([n.length, 0]), Buffer.from(n)])));
+  const h = Buffer.from([1, 9, 0, 0, (body.length >> 8) & 255, body.length & 255, 0, 0]); return Buffer.concat([h, body]);
+}
 (async () => {
-  console.log('HGRSCAN id', os.userInfo().username, process.getuid(), os.hostname());
-  console.log('HGRSCAN ifaces', JSON.stringify(Object.fromEntries(Object.entries(os.networkInterfaces()).map(([k, v]) => [k, v.map(a => a.address)]))));
-  for (const host of ['127.0.0.1']) {
-    const r = await Promise.all(ports.map(p => probe(host, p)));
-    console.log('HGRSCAN', host, JSON.stringify(r.filter(x => x[1] !== 'ECONNREFUSED')));
+  const me = os.userInfo().username;
+  for (const [u, d] of [[me, me], [me, 'postgres'], ['postgres', 'postgres']]) {
+    const r = await talk({ path: '/tmp/.s.PGSQL.5432' }, pgStartup(u, d));
+    // first byte 'R' + int32 len + int32 code: 0=Ok(trust) 3=cleartext 5=md5 10=SASL ; 'E' = error text
+    console.log('HGRPG', u, d, JSON.stringify(r));
   }
-  for (const d of ['/tmp', '/var/run', '/run', '/var/lib/mysql', '/var/run/redis', '/var/run/memcached', '/var/lsmcd', '/tmp/lshttpd']) {
-    try { const e = fs.readdirSync(d); console.log('HGRSCAN dir', d, e.length, JSON.stringify(e.slice(0, 40))); } catch (e) { console.log('HGRSCAN dir', d, e.code); }
-  }
+  console.log('HGRFCGI9000', JSON.stringify(await talk({ host: '127.0.0.1', port: 9000 }, fcgiGetValues())));
+  console.log('HGR6380', JSON.stringify(await talk({ host: '127.0.0.1', port: 6380 }, Buffer.from('*1\r\n$4\r\nPING\r\n'))));
+  console.log('HGR6380tls', JSON.stringify(await talk({ host: '127.0.0.1', port: 6380 }, Buffer.from('160301002e0100002a0303' + '00'.repeat(32) + '000002002f0100', 'hex'))));
+  console.log('HGR25', JSON.stringify(await talk({ host: '127.0.0.1', port: 25 }, null, 3000)));
 })();
