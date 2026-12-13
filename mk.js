@@ -1,11 +1,11 @@
-// hgr research: place symlinks in own home pointing at the other researcher account (NSe15) for the fix-ownership test
+// hgr research: fix-ownership positive control on own files (modes)
 const fs=require('fs');const os=require('os');const path=require('path');
-const H=os.homedir(); const D=path.join(H,'hgr-s7'); const V='/home/u529310606/domains/velvety-yellow-bear-46.hostingersite.com/public_html/hgrprobe';
-fs.rmSync(D,{recursive:true,force:true}); fs.mkdirSync(D);
-fs.writeFileSync(path.join(D,'own.txt'),'own');
-fs.symlinkSync(V+'/hgr-victim-marker.txt',path.join(D,'l_file'));
-fs.symlinkSync(V,path.join(D,'l_dir'));
-const pub=path.resolve('../../../public_html');
-try{fs.rmSync(path.join(pub,'l_pubfile'),{force:true});fs.symlinkSync(V+'/st.php',path.join(pub,'l_pubfile'));}catch(e){console.log('HGRERR pub '+e)}
-console.log('HGRLINKS '+JSON.stringify(fs.readdirSync(D).map(f=>{try{return f+' -> '+fs.readlinkSync(path.join(D,f))}catch(e){return f}})));
+const D=path.join(os.homedir(),'hgr-s7'); const pub=path.resolve('../../../public_html');
+const st=p=>{try{const s=fs.lstatSync(p);return p.replace(os.homedir(),'~')+' uid='+s.uid+' mode='+(s.mode&0o7777).toString(8)+(s.isSymbolicLink()?' link':'')}catch(e){return p+' '+e.code}};
+const files=[path.join(D,'own.txt'),path.join(D,'own600.txt'),path.join(D,'own777.txt'),path.join(pub,'pub600.txt'),path.join(pub,'pub777.txt'),path.join(D,'l_file'),path.join(D,'l_dir')];
+console.log('HGRBEFORE '+JSON.stringify(files.map(st)));
+if(process.env.HGR_SET!=='0'){
+  for(const [f,m] of [[path.join(D,'own600.txt'),0o600],[path.join(D,'own777.txt'),0o777],[path.join(pub,'pub600.txt'),0o600],[path.join(pub,'pub777.txt'),0o777]]){ if(!fs.existsSync(f)){fs.writeFileSync(f,'x'); fs.chmodSync(f,m);} }
+}
+console.log('HGRAFTER '+JSON.stringify(files.map(st)));
 fs.rmSync('dist',{recursive:true,force:true});fs.mkdirSync('dist');fs.writeFileSync('dist/index.html','<h1>hgr</h1>');
