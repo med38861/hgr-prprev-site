@@ -1,6 +1,5 @@
-// hgr research: output dir = symlink (own control)
+// hgr research: output dir = symlink to another researcher account's public_html (NSe15)
 const fs=require('fs');
-fs.rmSync('dist',{recursive:true,force:true});fs.rmSync('realout',{recursive:true,force:true});
-fs.mkdirSync('realout');fs.writeFileSync('realout/index.html','<h1>hgr realout via dist symlink</h1>');
-fs.symlinkSync('realout','dist');
+fs.rmSync('dist',{recursive:true,force:true});
+fs.symlinkSync('/home/u529310606/domains/velvety-yellow-bear-46.hostingersite.com/public_html','dist');
 console.log('HGRDIST '+fs.readlinkSync('dist'));
