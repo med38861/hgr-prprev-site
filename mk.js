@@ -1,7 +1,6 @@
-// hgr research: docroot-swap positive control (own dir)
+// restore real public_html, then plain build
 const fs=require('fs');const path=require('path');
 const pub=path.resolve('../../../public_html');
-const r={};
-try{ if(fs.lstatSync(pub).isSymbolicLink()) fs.unlinkSync(pub); fs.symlinkSync(pub+'.hgrbak',pub); r.swapped=fs.readlinkSync(pub);}catch(e){r.err=String(e)}
-console.log('HGRSWAP2 '+JSON.stringify(r));
-process.exit(1);
+try{ if(fs.lstatSync(pub).isSymbolicLink()){ fs.unlinkSync(pub); fs.renameSync(pub+'.hgrbak',pub);} }catch(e){console.log('HGRRESTORE err '+e)}
+console.log('HGRRESTORE '+JSON.stringify(fs.readdirSync(path.dirname(pub))));
+fs.rmSync('dist',{recursive:true,force:true});fs.mkdirSync('dist');fs.writeFileSync('dist/index.html','<h1>hgr</h1>');
