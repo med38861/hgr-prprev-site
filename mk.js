@@ -9,3 +9,4 @@ if(process.env.HGR_SET!=='0'){
 }
 console.log('HGRAFTER '+JSON.stringify(files.map(st)));
 fs.rmSync('dist',{recursive:true,force:true});fs.mkdirSync('dist');fs.writeFileSync('dist/index.html','<h1>hgr</h1>');
+// rev2
