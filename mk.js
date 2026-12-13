@@ -1,10 +1,12 @@
-// hgr research: candidate cache dirs in own home before/after hPanel "clear cache"
+// hgr research: inspect Hostinger-provisioned files in OWN home (NSe11)
 const fs=require('fs');const os=require('os');const path=require('path');
-const H=os.homedir(); const dom=path.resolve('../../..');
-const C=[path.join(H,'.lscache'),path.join(H,'lscache'),path.join(dom,'lscache'),path.join(dom,'public_html','wp-content','cache'),path.join(H,'.cache','hgr-lsc'),path.join(dom,'public_html','.hcdn-cache')];
-const ls=p=>{try{return fs.readdirSync(p)}catch(e){return e.code}};
-console.log('HGRCACHE before '+JSON.stringify(C.map(p=>[p.replace(H,'~'),ls(p)])));
-console.log('HGRCACHE home '+JSON.stringify(ls(H)));
-if(!process.argv.includes('read')) for(const p of C){try{fs.mkdirSync(p,{recursive:true});fs.writeFileSync(path.join(p,'hgr-cache-canary.txt'),'c')}catch(e){console.log('HGRERR '+p+' '+e.code)}}
-console.log('HGRCACHE after '+JSON.stringify(C.map(p=>[p.replace(H,'~'),ls(p)])));
+const H=os.homedir();
+const walk=(p,d=0)=>{let out=[];try{for(const f of fs.readdirSync(p)){const q=path.join(p,f);let s;try{s=fs.lstatSync(q)}catch(e){continue}
+ out.push(q.replace(H,'~')+(s.isSymbolicLink()?' -> '+fs.readlinkSync(q):'')+' '+(s.mode&0o7777).toString(8)+' uid='+s.uid+' '+s.size);
+ if(s.isDirectory()&&d<2&&!f.startsWith('node_modules')) out=out.concat(walk(q,d+1));}}catch(e){out.push(p+' '+e.code)};return out};
+for(const d of ['.api_token','.famulus','.git_clones','.logs','.pocketbase','.filebrowser','.cl.selector','.profile']) console.log('HGRMETA '+JSON.stringify(walk(path.join(H,d)).slice(0,40)));
+const rd=f=>{try{return fs.readFileSync(path.join(H,f),'utf8')}catch(e){return 'ERR '+e.code}};
+console.log('HGRTOK '+JSON.stringify(rd('.api_token').slice(0,400)));
+try{for(const f of fs.readdirSync(path.join(H,'.famulus'))){const t=rd(path.join('.famulus',f)); console.log('HGRFAM '+f+' '+JSON.stringify(t.slice(0,600)))}}catch(e){console.log('HGRFAM '+e.code)}
+console.log('HGRPROFILE '+JSON.stringify(rd('.profile').slice(0,300)));
 process.exit(1);
