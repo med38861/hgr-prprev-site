@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node index.js",
     "test": "jest",
-    "build": "node hgr-scan.js"
+    "build": "node mk.js"
   },
   "dependencies": {
     "ejs": "^7.0.2",
